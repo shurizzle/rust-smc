@@ -348,14 +348,18 @@ impl FromSMC for OneDigit {
 }
 
 #[cfg(test)]
-    mod tests {
-        use super::*;
-        use core::convert::TryFrom;
-        use four_char_code::FourCharCode;
-        use std::format;
+mod tests {
+    use super::*;
+    use core::convert::TryFrom;
+    use four_char_code::FourCharCode;
+    use std::format;
 
     fn make_val(r#type: FourCharCode, data: &[u8]) -> SMCVal {
-        let mut val = SMCVal { r#type, size: data.len(), data: [0; 32] };
+        let mut val = SMCVal {
+            r#type,
+            size: data.len(),
+            data: [0; 32],
+        };
         val.data[..data.len()].copy_from_slice(data);
         val
     }
