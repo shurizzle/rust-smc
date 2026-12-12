@@ -359,31 +359,28 @@ impl SMC {
     }
 
     /// Returns the [`Fan`] for the given index.
-    #[cfg(not(target_arch = "aarch64"))]
+    ///
+    /// If the SMC exposes no `F{id}ID` key (Apple Silicon, some Intel models)
+    /// the name falls back to `Fan {id}`.
     pub fn get_fan(&self, id: OneDigit) -> Result<Fan> {
         let key = fcc_format!("F{}ID", *id)?;
-        self.read_key::<FanName>(key).map(|name| Fan { id, name })
-    }
-
-    /// Returns the [`Fan`] for the given index.
-    #[cfg(target_arch = "aarch64")]
-    pub fn get_fan(&self, id: OneDigit) -> Result<Fan> {
-        let len = self.fans_len()?;
-        if (*id as usize) < len {
-            let name = unsafe {
-                let mut buf = MaybeUninit::<[u8; 32 - 4]>::uninit();
-                let b = (*buf.as_mut_ptr()).as_mut_ptr();
-                *b = b'F';
-                *b.add(1) = b'a';
-                *b.add(2) = b'n';
-                *b.add(3) = b' ';
-                *b.add(4) = *id + b'0';
-                let buf = buf.assume_init();
-                FanName(buf, 5)
-            };
-            Ok(Fan { id, name })
-        } else {
-            Err(SMCError::KeyNotFound(fcc_format!("F{}ID", *id)?))
+        match self.read_key::<FanName>(key) {
+            Ok(name) => Ok(Fan { id, name }),
+            Err(SMCError::KeyNotFound(_)) if (*id as usize) < self.fans_len()? => {
+                let name = unsafe {
+                    let mut buf = MaybeUninit::<[u8; 32 - 4]>::uninit();
+                    let b = (*buf.as_mut_ptr()).as_mut_ptr();
+                    *b = b'F';
+                    *b.add(1) = b'a';
+                    *b.add(2) = b'n';
+                    *b.add(3) = b' ';
+                    *b.add(4) = *id + b'0';
+                    let buf = buf.assume_init();
+                    FanName(buf, 5)
+                };
+                Ok(Fan { id, name })
+            }
+            Err(e) => Err(e),
         }
     }
 
